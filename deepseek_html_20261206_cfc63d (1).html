@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PhoneRadar</title>
+<style>
+  :root{--bg:#0e0f13;--surface:#1a1c23;--surface2:#23262f;--border:#2e313a;--text:#e4e6eb;--muted:#9aa0ab;--accent:#6c8cff;--accent2:#2a3a6e;--warn:#e0a84a;--ok:#4caf7a;--r:14px}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;padding:18px}
+  .app{max-width:1400px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:22px}
+  h1{font-size:1.7rem;font-weight:700;letter-spacing:-.02em}
+  h1 span{color:var(--accent)}
+  .btn{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:9px 16px;font-size:.9rem;cursor:pointer;transition:.2s}
+  .btn:hover{background:var(--surface2);border-color:var(--accent)}
+  .btn:disabled{opacity:.5;cursor:wait}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:24px}
+  .toolbar input,.toolbar select{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 14px;color:var(--text);font-size:.9rem;outline:none}
+  .toolbar input:focus,.toolbar select:focus{border-color:var(--accent)}
+  .toolbar input{flex:1;min-width:200px}
+  .section-title{font-size:1.15rem;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+  .badge{font-size:.7rem;background:var(--accent2);color:var(--accent);padding:2px 8px;border-radius:20px;font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-bottom:38px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;transition:.2s}
+  .card:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 6px 24px rgba(0,0,0,.45)}
+  .img-wrap{position:relative;width:100%;aspect-ratio:16/10;background:var(--surface2);overflow:hidden}
+  .img-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+  .src-tag{position:absolute;top:9px;left:9px;background:rgba(0,0,0,.72);backdrop-filter:blur(6px);color:var(--muted);font-size:.62rem;padding:3px 8px;border-radius:6px;border:1px solid var(--border)}
+  .body{padding:13px 15px 15px;display:flex;flex-direction:column;gap:7px;flex:1}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .brand{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:600}
+  .price{font-weight:700;font-size:1rem;color:#fff}
+  .card h3{font-size:.98rem;font-weight:600;line-height:1.3}
+  .spec-line{font-size:.8rem;color:var(--muted);line-height:1.5;word-break:break-word}
+  .tags{font-size:.72rem;color:var(--accent);opacity:.85;margin-top:2px}
+  .insights{display:flex;flex-direction:column;gap:12px}
+  .insight{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;display:flex;gap:14px;align-items:flex-start}
+  .insight:hover{border-color:var(--accent)}
+  .thumb{flex-shrink:0;width:74px;height:74px;border-radius:10px;overflow:hidden;background:var(--surface2)}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .insight .content{flex:1;min-width:0}
+  .meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:5px}
+  .type{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border-radius:6px}
+  .type.rumor{background:rgba(224,168,74,.15);color:var(--warn);border:1px solid rgba(224,168,74,.3)}
+  .type.confirmed{background:rgba(76,175,122,.15);color:var(--ok);border:1px solid rgba(76,175,122,.3)}
+  .type.official{background:rgba(108,140,255,.15);color:var(--accent);border:1px solid rgba(108,140,255,.3)}
+  .model{font-weight:600;font-size:.88rem}
+  .date{font-size:.72rem;color:var(--muted);margin-left:auto}
+  .insight p{font-size:.85rem;color:var(--muted);margin-bottom:5px}
+  .insight .source{font-size:.72rem;color:var(--muted)}
+  .insight .source a{color:var(--accent);text-decoration:none}
+  .insight .source a:hover{text-decoration:underline}
+  .empty{text-align:center;padding:36px 16px;color:var(--muted);font-size:.9rem}
+  .status{font-size:.75rem;color:var(--muted);margin-bottom:14px;min-height:1em}
+  @media(max-width:600px){body{padding:12px}h1{font-size:1.3rem}.toolbar{flex-direction:column}.insight{flex-direction:column}.thumb{width:100%;height:130px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Phone<span>Radar</span></h1>
+    <button class="btn" id="refreshBtn">⟳ Обновить</button>
+  </header>
+
+  <div class="toolbar">
+    <input type="text" id="search" placeholder="Поиск: модель, бренд, чип..." autocomplete="off">
+    <select id="brandFilter"><option value="">Все бренды</option></select>
+  </div>
+
+  <div class="status" id="status">Готово (демо-данные). Пробую обновить из сети...</div>
+
+  <div class="section-title">Каталог телефонов <span class="badge" id="catCount">0</span></div>
+  <div class="grid" id="catalog"></div>
+
+  <div class="section-title">Инсайды и утечки <span class="badge" id="insCount">0</span></div>
+  <div class="insights" id="insights"></div>
+</div>
+
+<script>
+const CONFIG = {
+  RSS_PROXY: 'https://api.rss2json.com/v1/api.json?rss_url=',
+  RSS_URLS: ['https://www.gsmarena.com/rss-news-reviews.php3'],
+  REFRESH_MS: 60000,
+  REQUEST_TIMEOUT: 12000
+};
+
+const DEMO_PHONES = [
+  {id:'d1',brand:'Tecno',name:'Tecno Camon 50 Pro',price:279,source:'GSMArena',image:'https://fdn2.gsmarena.com/vv/bigpic/tecno-camon-50-pro.jpg',spec:'8/256 GB · MediaTek Helio G200 · AMOLED · 6150 mAh · IP68/IP69/IP69K · MIL-STD-810H · 50/50/8 MP',tags:'#android #MediaTek #tecno'},
+  {id:'d2',brand:'Samsung',name:'Samsung Galaxy S26 Ultra',price:1299,source:'GSMArena',image:'https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s26-ultra.jpg',spec:'12/512 GB · Snapdragon 8 Elite Gen 5 · Dynamic AMOLED 2X · 5200 mAh · IP68 · MIL-STD-810H · 200/50/50/10 MP',tags:'#android #Snapdragon #samsung'},
+  {id:'d3',brand:'Apple',name:'Apple iPhone 18 Pro Max',price:1599,source:'GSMArena',image:'https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-18-pro-max.jpg',spec:'12/512 GB · Apple A20 Pro · LTPO OLED 120Hz · 4800 mAh · IP68 · 48/48/12 MP',tags:'#ios #Apple #iphone'},
+  {id:'d4',brand:'Google',name:'Google Pixel 11 Pro XL',price:1099,source:'GSMArena',image:'https://fdn2.gsmarena.com/vv/bigpic/google-pixel-11-pro-xl.jpg',spec:'16/256 GB · Google Tensor G6 · LTPO OLED 120Hz · 5060 mAh · IP68 · 50/48/48 MP',tags:'#android #Tensor #google'},
+  {id:'d5',brand:'Xiaomi',name:'Xiaomi 18 Pro',price:899,source:'GSMArena',image:'https://fdn2.gsmarena.com/vv/bigpic/xiaomi-18-pro.jpg',spec:'12/256 GB · Snapdragon 8 Elite Gen 5 · LTPO AMOLED · 5400 mAh · IP69 · 50/50/50 MP',tags:'#android #Snapdragon #xiaomi'},
+  {id:'d6',brand:'OnePlus',name:'OnePlus 16',price:799,source:'GSMArena',image:'https://fdn2.gsmarena.com/vv/bigpic/oneplus-16.jpg',spec:'12/256 GB · Snapdragon 8 Elite Gen 5 · LTPO AMOLED 165Hz · 5500 mAh · IP69 · 50/50/64 MP',tags:'#android #Snapdragon #oneplus'},
+  {id:'d7',brand:'Honor',name:'Honor Magic9 Pro Max',price:1299,source:'GSMArena',image:'https://fdn2.gsmarena.com/vv/bigpic/honor-magic9-pro-max.jpg',spec:'16/512 GB · Snapdragon 8 Elite Gen 6 · LTPO OLED · 8800 mAh · IP69 · 200/200/50 MP',tags:'#android #Snapdragon #honor'},
+  {id:'d8',brand:'vivo',name:'vivo V90 Pro',price:599,source:'GSMArena',image:'https://fdn2.gsmarena.com/vv/bigpic/vivo-v90-pro.jpg',spec:'12/256 GB · Snapdragon 8s Gen 4 · 1.5K OLED · 7000 mAh · IP68 · 200/64/8 MP',tags:'#android #Snapdragon #vivo'}
+];
+
+const DEMO_INSIGHTS = [
+  {id:'i1',type:'rumor',model:'OnePlus Turbo 7',text:'Слух: Turbo 7 получит Snapdragon 8 Gen 6, 200-МП камеру и 185 Гц экран. Запуск до конца года.',source:'GSMArena',sourceUrl:'https://www.gsmarena.com/',date:'2026-11-02',image:'https://fdn2.gsmarena.com/vv/bigpic/oneplus-turbo-6.jpg'},
+  {id:'i2',type:'confirmed',model:'Honor Magic9 Super Edition',text:'Подтверждено: Super Edition с аккумулятором 11000 мАч, 6.8" 165 Гц и 200-МП камерой.',source:'GSMArena',sourceUrl:'https://www.gsmarena.com/',date:'2026-09-11',image:'https://fdn2.gsmarena.com/vv/bigpic/honor-magic9-super-edition.jpg'},
+  {id:'i3',type:'official',model:'Honor 700 / 700S',text:'Официально: задние экраны, 200-МП камеры, батарея 9000 мАч. Анонс состоялся.',source:'GSMArena',sourceUrl:'https://www.gsmarena.com/',date:'2026-11-22',image:'https://fdn2.gsmarena.com/vv/bigpic/honor-700.jpg'},
+  {id:'i4',type:'rumor',model:'Samsung Galaxy Z Fold9',text:'Утечка: Fold9 вернёт подэкранную камеру и получит «серьёзные внутренние изменения».',source:'GSMArena',sourceUrl:'https://www.gsmarena.com/',date:'2026-10-31',image:'https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-z-fold9.jpg'}
+];
+
+const PLACEHOLDER = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="250"><rect width="400" height="250" fill="#23262f"/><text x="200" y="125" font-family="sans-serif" font-size="16" fill="#9aa0ab" text-anchor="middle" dominant-baseline="middle">нет фото</text></svg>');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtPrice = p => (typeof p === 'number' ? '$' + p.toLocaleString('en-US') : (p ?? '—'));
+
+function parseSpecFromTitle(title, desc){
+  const t = (title + ' ' + desc).replace(/<[^>]*>/g,' ');
+  const parts = [];
+  const tags = new Set(['#android']);
+  let m = t.match(/(\d{1,2})\s*\/\s*(\d{2,4})\s*GB/i);
+  if(m) parts.push(`${m[1]}/${m[2]} GB`);
+  else { m = t.match(/(\d{2,4})\s*GB\s*(?:ROM|storage)/i); if(m) parts.push(m[1] + ' GB'); }
+  const chips = [/(Snapdragon\s*[A-Za-z0-9\s]{2,20})/i,/(MediaTek\s*(?:Helio|Dimensity)\s*[A-Za-z0-9\s]{1,12})/i,/(Helio\s*[A-Za-z0-9]{1,10})/i,/(Dimensity\s*[A-Za-z0-9]{1,10})/i,/(Apple\s*A\d{1,2}\s*(?:Pro|Bionic)?)/i,/(Google\s*Tensor\s*G?\d?)/i,/(Exynos\s*\d{3,4})/i];
+  for(const re of chips){ const mm = t.match(re); if(mm){ const c = mm[1].replace(/\s+/g,' ').trim(); parts.push(c); if(/snapdragon/i.test(c)) tags.add('#Snapdragon'); else if(/mediatek|dimensity|helio/i.test(c)) tags.add('#MediaTek'); else if(/apple/i.test(c)) tags.add('#Apple'); else if(/tensor/i.test(c)) tags.add('#Tensor'); else if(/exynos/i.test(c)) tags.add('#Exynos'); break; } }
+  m = t.match(/\b(LTPO\s*)?(AMOLED|OLED|LCD|IPS)\b[^.,;]{0,20}/i); if(m) parts.push(m[0].replace(/\s+/g,' ').trim());
+  m = t.match(/(\d{4,5})\s*mAh/i); if(m) parts.push(m[1] + ' mAh');
+  const ips = [...t.matchAll(/\bIP\d{2}[A-Z]?\b/gi)].map(x=>x[0].toUpperCase()); if(ips.length) parts.push([...new Set(ips)].join('/'));
+  if(/MIL[-\s]?STD[-\s]?810/i.test(t)) parts.push('MIL-STD-810H');
+  m = t.match(/(\d{1,3})\s*(?:\/\s*(\d{1,3}))?\s*(?:\/\s*(\d{1,3}))?\s*MP/i); if(m){ const cams = [m[1],m[2],m[3]].filter(Boolean).join('/'); if(cams) parts.push(cams + ' MP'); }
+  const brands = ['Tecno','Samsung','Xiaomi','Redmi','Poco','OnePlus','Honor','vivo','OPPO','Realme','Google','Apple','Motorola','Nokia','Infinix','iQOO'];
+  for(const b of brands){ if(new RegExp('\\b'+b+'\\b','i').test(t)){ tags.add('#'+b.toLowerCase()); break; } }
+  return { spec: parts.length ? parts.join(' · ') : null, tags: [...tags].join(' ') };
+}
+
+function guessBrand(name){
+  const brands = ['Tecno','Samsung','Xiaomi','Redmi','Poco','OnePlus','Honor','vivo','OPPO','Realme','Google','Apple','Motorola','Nokia','Infinix','iQOO'];
+  for(const b of brands) if(new RegExp('\\b'+b+'\\b','i').test(name)) return b;
+  return 'Unknown';
+}
+
+async function fetchWithTimeout(url, ms){
+  const c = new AbortController();
+  const t = setTimeout(()=>c.abort(), ms);
+  try{ const r = await fetch(url, {signal:c.signal}); clearTimeout(t); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json(); }
+  catch(e){ clearTimeout(t); throw e; }
+}
+
+async function fetchRSS(url){
+  const full = CONFIG.RSS_PROXY + encodeURIComponent(url);
+  const data = await fetchWithTimeout(full, CONFIG.REQUEST_TIMEOUT);
+  if(data.status !== 'ok' || !Array.isArray(data.items)) throw new Error('RSS invalid');
+  return data.items;
+}
+
+function buildFromRSS(items){
+  const insights = []; const phones = [];
+  for(const it of items){
+    const title = it.title || '';
+    const desc = (it.description || '').replace(/<[^>]*>/g,' ');
+    const lower = title.toLowerCase();
+    let type = 'confirmed';
+    if(/leak|rumor|tip|said|report/.test(lower)) type = 'rumor';
+    else if(/official|announce|debut|launch|arrive/.test(lower)) type = 'official';
+    let image = ''; if(it.enclosure?.link) image = it.enclosure.link; else if(it.thumbnail) image = it.thumbnail;
+    insights.push({ id:'rss-'+insights.length, type, model: title.replace(/[^\w\s\-\.\,\/]/g,'').slice(0,70).trim() || 'Новость', text: desc.slice(0,240).trim(), source:'GSMArena', sourceUrl: it.link || 'https://www.gsmarena.com/', date: it.pubDate ? new Date(it.pubDate).toISOString().slice(0,10) : '', image });
+    const parsed = parseSpecFromTitle(title, desc);
+    if(parsed.spec && /(gb|mah|mp|amoled|oled|snapdragon|helio|dimensity|tensor|exynos)/i.test(parsed.spec)){
+      phones.push({ id:'rs-'+phones.length, brand: guessBrand(title), name: title.slice(0,80).replace(/\s*[:\-–—]\s.*$/,'').trim(), price:'—', source:'GSMArena (RSS)', image, spec: parsed.spec, tags: parsed.tags });
+    }
+  }
+  return {insights, phones};
+}
+
+const state = { phones: [...DEMO_PHONES], insights: [...DEMO_INSIGHTS], q: '', brand: '', loading: false };
+const $ = id => document.getElementById(id);
+const catalogEl = $('catalog'), insightsEl = $('insights');
+const brandEl = $('brandFilter'), searchEl = $('search');
+const refreshBtn = $('refreshBtn'), statusEl = $('status');
+const catCount = $('catCount'), insCount = $('insCount');
+
+function updateBrands(){
+  const brands = [...new Set(state.phones.map(p=>p.brand).filter(Boolean))].sort();
+  brandEl.innerHTML = '<option value="">Все бренды</option>' + brands.map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('');
+  if(state.brand && !brands.includes(state.brand)){ state.brand=''; brandEl.value=''; } else brandEl.value = state.brand;
+}
+
+function filteredPhones(){
+  let arr = state.phones;
+  if(state.brand) arr = arr.filter(p=>p.brand===state.brand);
+  const q = state.q.trim().toLowerCase();
+  if(q) arr = arr.filter(p => (p.name||'').toLowerCase().includes(q) || (p.brand||'').toLowerCase().includes(q) || (p.spec||'').toLowerCase().includes(q) || (p.tags||'').toLowerCase().includes(q));
+  return arr;
+}
+
+function renderCatalog(){
+  const arr = filteredPhones();
+  catCount.textContent = arr.length;
+  if(!arr.length){ catalogEl.innerHTML = '<div class="empty">Ничего не найдено.</div>'; return; }
+  catalogEl.innerHTML = arr.map(p=>`
+    <article class="card">
+      <div class="img-wrap">
+        <img loading="lazy" src="${esc(p.image||'')}" alt="${esc(p.name)}" onerror="this.onerror=null;this.src='${PLACEHOLDER}'">
+        <span class="src-tag">${esc(p.source||'—')}</span>
+      </div>
+      <div class="body">
+        <div class="row">
+          <span class="brand">${esc(p.brand||'—')}</span>
+          <span class="price">${esc(fmtPrice(p.price))}</span>
+        </div>
+        <h3>${esc(p.name)}</h3>
+        <div class="spec-line">${esc(p.spec||'—')}</div>
+        ${p.tags?`<div class="tags">${esc(p.tags)}</div>`:''}
+      </div>
+    </article>
+  `).join('');
+}
+
+function renderInsights(){
+  const arr = state.insights;
+  insCount.textContent = arr.length;
+  if(!arr.length){ insightsEl.innerHTML = '<div class="empty">Пока нет инсайтов.</div>'; return; }
+  const labels = {rumor:'Слух', confirmed:'Подтверждено', official:'Официально'};
+  insightsEl.innerHTML = arr.map(i=>`
+    <article class="insight">
+      ${i.image?`<div class="thumb"><img loading="lazy" src="${esc(i.image)}" alt="${esc(i.model)}" onerror="this.onerror=null;this.src='${PLACEHOLDER}'"></div>`:''}
+      <div class="content">
+        <div class="meta">
+          <span class="type ${esc(i.type)}">${esc(labels[i.type]||i.type)}</span>
+          <span class="model">${esc(i.model)}</span>
+          <span class="date">${esc(i.date||'')}</span>
+        </div>
+        <p>${esc(i.text)}</p>
+        <div class="source">Источник: ${i.sourceUrl?`<a href="${esc(i.sourceUrl)}" target="_blank" rel="noopener">${esc(i.source)}</a>`:esc(i.source)}</div>
+      </div>
+    </article>
+  `).join('');
+}
+
+function renderAll(){ renderCatalog(); renderInsights(); }
+
+async function refresh(){
+  if(state.loading) return;
+  state.loading = true; refreshBtn.disabled = true; refreshBtn.textContent = '⏳ Обновление...'; statusEl.textContent = 'Пробую RSS GSMArena...';
+  try{
+    let allInsights = [], allPhones = [];
+    for(const url of CONFIG.RSS_URLS){
+      try{ const items = await fetchRSS(url); const built = buildFromRSS(items); allInsights.push(...built.insights); allPhones.push(...built.phones); }
+      catch(e){ console.warn('RSS fail', url, e.message); }
+    }
+    if(allInsights.length){
+      const seen = new Set(); const mergedPhones = [...state.phones];
+      for(const p of allPhones){ if(!seen.has(p.name)){ seen.add(p.name); mergedPhones.push(p); } }
+      state.phones = mergedPhones; state.insights = allInsights.slice(0, 20);
+      statusEl.textContent = `Обновлено из сети: ${allInsights.length} инсайтов, +${allPhones.length} карточек. ${new Date().toLocaleTimeString('ru-RU')}`;
+    } else { statusEl.textContent = `Сеть недоступна — демо. ${new Date().toLocaleTimeString('ru-RU')}`; }
+    updateBrands(); renderAll();
+  }catch(e){ console.error(e); statusEl.textContent = 'Ошибка сети — демо. ' + new Date().toLocaleTimeString('ru-RU'); updateBrands(); renderAll(); }
+  finally{ state.loading = false; refreshBtn.disabled = false; refreshBtn.textContent = '⟳ Обновить'; }
+}
+
+searchEl.addEventListener('input', e=>{ state.q = e.target.value; renderCatalog(); });
+brandEl.addEventListener('change', e=>{ state.brand = e.target.value; renderCatalog(); });
+refreshBtn.addEventListener('click', refresh);
+
+updateBrands(); renderAll(); refresh(); setInterval(refresh, CONFIG.REFRESH_MS);
+</script>
+</body>
+</html>
